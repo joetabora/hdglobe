@@ -13,9 +13,9 @@ const sourceSans = Source_Sans_3({
 });
 
 export const metadata: Metadata = {
-  title: "Harley Globe",
+  title: "Harley Globe | Harley-Davidson Museum",
   description:
-    "A live Harley-Davidson globe of riders checking in from around the world.",
+    "Live Rider Map of Harley-Davidson Museum visitors checking in from around the world.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

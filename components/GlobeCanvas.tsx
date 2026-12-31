@@ -1,7 +1,24 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Globe, { type GlobeMethods } from "react-globe.gl";
+import {
+  AUTO_ROTATE_SPEED,
+  CAMERA_HOME_CHECK_MS,
+  CAMERA_HOME_RETURN_MS,
+  HARLEY_ORANGE,
+  LABEL_MS,
+  MILWAUKEE_VIEW,
+  PULSE_MS,
+  arrivalLabelCity,
+  shouldReturnCameraHome,
+} from "@/lib/arrival";
+import {
+  playArrivalCue,
+  readMutedPreference,
+  unlockArrivalAudio,
+  writeMutedPreference,
+} from "@/lib/arrival-sound";
 import {
   getSupabaseBrowserClient,
   hasSupabaseBrowserConfig,
@@ -9,10 +26,7 @@ import {
 import type { GlobeEntry } from "@/lib/types";
 import { isGlobeEntry } from "@/lib/validation";
 
-const HARLEY_ORANGE = "#FF6600";
-const LABEL_MS = 6000;
-
-type LabelEntry = GlobeEntry & { text: string };
+type LabelEntry = GlobeEntry & { city: string };
 
 function escapeHtml(value: string): string {
   return value
@@ -22,11 +36,41 @@ function escapeHtml(value: string): string {
     .replaceAll('"', "&quot;");
 }
 
+function ringColor() {
+  return (t: number) => `rgba(255, 107, 0, ${Math.max(0, 1 - t)})`;
+}
+
+function createLabelElement(item: object) {
+  const entry = item as LabelEntry;
+  const el = document.createElement("div");
+  el.className = "globe-name-label";
+
+  const name = document.createElement("strong");
+  name.textContent = entry.name;
+  el.appendChild(name);
+
+  if (entry.city) {
+    const city = document.createElement("span");
+    city.textContent = entry.city;
+    el.appendChild(city);
+  }
+
+  return el;
+}
+
+function hideOrShowLabel(el: HTMLElement, isVisible: boolean) {
+  el.style.visibility = isVisible ? "visible" : "hidden";
+}
+
 export default function GlobeCanvas() {
   const globeRef = useRef<GlobeMethods | undefined>(undefined);
+  const mutedRef = useRef(readMutedPreference());
+  const cameraTimersRef = useRef<number[]>([]);
   const configured = hasSupabaseBrowserConfig();
   const [entries, setEntries] = useState<GlobeEntry[]>([]);
   const [visibleLabelIds, setVisibleLabelIds] = useState<string[]>([]);
+  const [pulseIds, setPulseIds] = useState<string[]>([]);
+  const [muted, setMuted] = useState(() => readMutedPreference());
   const [size, setSize] = useState({
     width: window.innerWidth,
     height: window.innerHeight,
@@ -46,21 +90,39 @@ export default function GlobeCanvas() {
   }, []);
 
   useEffect(() => {
+    const unlock = () => {
+      void unlockArrivalAudio();
+    };
+    window.addEventListener("pointerdown", unlock, { once: true });
+    return () => window.removeEventListener("pointerdown", unlock);
+  }, []);
+
+  const presentArrival = useCallback((entry: GlobeEntry) => {
+    setPulseIds((current) =>
+      current.includes(entry.id) ? current : [...current, entry.id],
+    );
+    setVisibleLabelIds((current) =>
+      current.includes(entry.id) ? current : [...current, entry.id],
+    );
+
+    window.setTimeout(() => {
+      setPulseIds((current) => current.filter((id) => id !== entry.id));
+    }, PULSE_MS);
+
+    window.setTimeout(() => {
+      setVisibleLabelIds((current) => current.filter((id) => id !== entry.id));
+    }, LABEL_MS);
+
+    void playArrivalCue(mutedRef.current);
+  }, []);
+
+  useEffect(() => {
     if (!configured) {
       return;
     }
 
     const supabase = getSupabaseBrowserClient();
     let cancelled = false;
-
-    const showLabel = (id: string) => {
-      setVisibleLabelIds((current) =>
-        current.includes(id) ? current : [...current, id],
-      );
-      window.setTimeout(() => {
-        setVisibleLabelIds((current) => current.filter((labelId) => labelId !== id));
-      }, LABEL_MS);
-    };
 
     const loadEntries = async () => {
       const { data, error } = await supabase
@@ -76,10 +138,8 @@ export default function GlobeCanvas() {
         return;
       }
 
-      const rows = (data ?? []).filter(isGlobeEntry);
-      setEntries(rows);
+      setEntries((data ?? []).filter(isGlobeEntry));
       setStatus(null);
-      rows.slice(-3).forEach((entry) => showLabel(entry.id));
     };
 
     void loadEntries();
@@ -99,7 +159,7 @@ export default function GlobeCanvas() {
               ? current
               : [...current, entry],
           );
-          showLabel(entry.id);
+          presentArrival(entry);
         },
       )
       .subscribe();
@@ -108,14 +168,19 @@ export default function GlobeCanvas() {
       cancelled = true;
       void supabase.removeChannel(channel);
     };
-  }, [configured]);
+  }, [configured, presentArrival]);
 
   const labels: LabelEntry[] = useMemo(
     () =>
       entries
         .filter((entry) => visibleLabelIds.includes(entry.id))
-        .map((entry) => ({ ...entry, text: entry.name })),
+        .map((entry) => ({ ...entry, city: arrivalLabelCity(entry.location) })),
     [entries, visibleLabelIds],
+  );
+
+  const pulses = useMemo(
+    () => entries.filter((entry) => pulseIds.includes(entry.id)),
+    [entries, pulseIds],
   );
 
   const handleReady = () => {
@@ -123,10 +188,64 @@ export default function GlobeCanvas() {
     if (!globe) {
       return;
     }
-    globe.pointOfView({ lat: 18, lng: -30, altitude: 2.2 }, 0);
+
+    cameraTimersRef.current.forEach((timer) => {
+      window.clearInterval(timer);
+      window.clearTimeout(timer);
+    });
+    cameraTimersRef.current = [];
+
+    globe.pointOfView(MILWAUKEE_VIEW, 0);
     const controls = globe.controls();
     controls.autoRotate = true;
-    controls.autoRotateSpeed = 0.35;
+    controls.autoRotateSpeed = AUTO_ROTATE_SPEED;
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+
+    const homeTimer = window.setInterval(() => {
+      const current = globeRef.current;
+      if (!current) {
+        return;
+      }
+
+      const pov = current.pointOfView();
+      if (!shouldReturnCameraHome(pov.lng)) {
+        return;
+      }
+
+      const currentControls = current.controls();
+      currentControls.autoRotate = false;
+      current.pointOfView(MILWAUKEE_VIEW, CAMERA_HOME_RETURN_MS);
+      const resumeTimer = window.setTimeout(() => {
+        const latest = globeRef.current;
+        if (latest) {
+          latest.controls().autoRotate = true;
+        }
+      }, CAMERA_HOME_RETURN_MS + 200);
+      cameraTimersRef.current.push(resumeTimer);
+    }, CAMERA_HOME_CHECK_MS);
+
+    cameraTimersRef.current.push(homeTimer);
+  };
+
+  useEffect(() => {
+    return () => {
+      cameraTimersRef.current.forEach((timer) => {
+        window.clearInterval(timer);
+        window.clearTimeout(timer);
+      });
+      cameraTimersRef.current = [];
+    };
+  }, []);
+
+  const toggleMuted = async () => {
+    const nextMuted = !mutedRef.current;
+    mutedRef.current = nextMuted;
+    setMuted(nextMuted);
+    writeMutedPreference(nextMuted);
+    if (!nextMuted) {
+      await unlockArrivalAudio();
+    }
   };
 
   return (
@@ -136,18 +255,18 @@ export default function GlobeCanvas() {
           ref={globeRef}
           width={size.width}
           height={size.height}
-          backgroundColor="#000000"
+          backgroundColor="#050505"
           backgroundImageUrl="/globe/night-sky.png"
           globeImageUrl="/globe/earth-night.jpg"
           bumpImageUrl="/globe/earth-topology.png"
           atmosphereColor={HARLEY_ORANGE}
-          atmosphereAltitude={0.18}
+          atmosphereAltitude={0.14}
           pointsData={entries}
           pointLat="lat"
           pointLng="lng"
           pointColor={() => HARLEY_ORANGE}
           pointAltitude={0.012}
-          pointRadius={0.42}
+          pointRadius={0.38}
           pointResolution={16}
           pointsMerge={false}
           pointsTransitionDuration={800}
@@ -158,39 +277,44 @@ export default function GlobeCanvas() {
               : "";
             return `<div class="globe-tooltip"><strong>${escapeHtml(entry.name)}</strong><div>${escapeHtml(entry.location)}</div>${dealership}</div>`;
           }}
-          ringsData={entries}
+          ringsData={pulses}
           ringLat="lat"
           ringLng="lng"
-          ringColor={() => HARLEY_ORANGE}
-          ringMaxRadius={2.4}
-          ringPropagationSpeed={1.2}
-          ringRepeatPeriod={1400}
+          ringColor={ringColor}
+          ringMaxRadius={3}
+          ringPropagationSpeed={2.5}
+          ringRepeatPeriod={0}
           htmlElementsData={labels}
           htmlLat="lat"
           htmlLng="lng"
-          htmlAltitude={0.04}
-          htmlElement={(item) => {
-            const entry = item as LabelEntry;
-            const el = document.createElement("div");
-            el.className = "globe-name-label";
-            el.textContent = entry.name;
-            return el;
-          }}
-          htmlElementVisibilityModifier={(el, isVisible) => {
-            el.style.opacity = isVisible ? "1" : "0";
-          }}
+          htmlAltitude={0.045}
+          htmlElement={createLabelElement}
+          htmlElementVisibilityModifier={hideOrShowLabel}
           onGlobeReady={handleReady}
         />
       ) : null}
 
       <header className="globe-hud">
-        <p className="globe-kicker">Harley-Davidson</p>
+        <p className="globe-kicker">Harley-Davidson Museum</p>
         <h1>Harley Globe</h1>
+        <p className="globe-subtitle">Live Rider Map</p>
         <p className="globe-count">
-          {entries.length} {entries.length === 1 ? "rider" : "riders"} on the map
+          <span>{entries.length}</span>
+          {entries.length === 1 ? " rider" : " riders"}
         </p>
         {status ? <p className="globe-status">{status}</p> : null}
       </header>
+
+      <button
+        type="button"
+        className="globe-mute"
+        onClick={() => {
+          void toggleMuted();
+        }}
+        aria-pressed={muted}
+      >
+        {muted ? "Sound off" : "Sound on"}
+      </button>
     </div>
   );
 }

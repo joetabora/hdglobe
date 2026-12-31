@@ -24,13 +24,13 @@ export default function EntryForm() {
       const body = (await response.json()) as { error?: string };
 
       if (!response.ok) {
-        setError(body.error ?? "Could not save your entry. Try again.");
+        setError(body.error ?? "The check-in could not be saved. Try again.");
         return;
       }
 
       setSubmitted(true);
     } catch {
-      setError("Could not save your entry. Try again.");
+      setError("The check-in could not be saved. Try again.");
     } finally {
       setPending(false);
     }
@@ -39,20 +39,22 @@ export default function EntryForm() {
   if (submitted) {
     return (
       <div className="form-success">
-        <p className="globe-kicker">You are on the map</p>
-        <h1>Ride on, {name}.</h1>
-        <p>Your light is now on the Harley Globe.</p>
+        <p className="globe-kicker">Harley-Davidson Museum</p>
+        <h1>Check-in complete</h1>
+        <p>
+          {name} is now on the Live Rider Map.
+        </p>
       </div>
     );
   }
 
   return (
     <form className="entry-form" onSubmit={onSubmit}>
-      <p className="globe-kicker">Check in</p>
-      <h1>Join the Harley Globe</h1>
+      <p className="globe-kicker">Harley-Davidson Museum</p>
+      <h1>Visitor Check-In</h1>
       <p className="form-lead">
-        Enter your name and where you ride from. Your point of light appears on
-        the live globe.
+        Enter your name and location. Your light will appear on the Live Rider
+        Map.
       </p>
 
       <label>
@@ -95,7 +97,7 @@ export default function EntryForm() {
       {error ? <p className="form-error">{error}</p> : null}
 
       <button type="submit" disabled={pending}>
-        {pending ? "Saving…" : "Light up the globe"}
+        {pending ? "Saving…" : "Submit check-in"}
       </button>
 
       <p className="form-attribution">

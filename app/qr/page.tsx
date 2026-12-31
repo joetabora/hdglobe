@@ -26,8 +26,9 @@ export default async function QrPage() {
 
   return (
     <main className="qr-page">
-      <p className="globe-kicker">Scan to check in</p>
-      <h1>Harley Globe</h1>
+      <p className="globe-kicker">Harley-Davidson Museum</p>
+      <h1>Live Rider Map</h1>
+      <p>Scan to check in</p>
       {/* Data URLs are generated per request; next/image does not optimize them. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={dataUrl} alt={`QR code linking to ${formUrl}`} width={320} height={320} />
