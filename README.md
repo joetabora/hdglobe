@@ -140,6 +140,7 @@ git push -u origin main
    | `NEXT_PUBLIC_APP_URL` | The Vercel production URL, for example `https://hdglobe.vercel.app` |
    | `GEOCODING_API_URL` | `https://nominatim.openstreetmap.org/search` |
    | `GEOCODING_USER_AGENT` | `HarleyGlobe/1.0 (contact: you@yourdomain.com)` |
+   | `RESET_PASSWORD` | Staff password for `/reset`. If unset, the app uses `museum2026`. |
 
 5. Click **Deploy**. If you add or change variables after the first deploy, redeploy so the server can read them.
 6. After the first deploy finishes, copy the production URL. If it differs from the `NEXT_PUBLIC_APP_URL` you entered, update that variable and redeploy. `NEXT_PUBLIC_` values are baked in at build time, and the QR code uses this URL.
@@ -164,3 +165,4 @@ The seed script is idempotent for the three sample name and location pairs.
 1. Open `/` on the display computer and leave it full screen.
 2. Print or display `/qr`.
 3. Visitors scan that one code, fill in the form, and their light appears on the globe.
+4. To clear the map after an event, open `/reset` or press **Shift+R+E** on the globe page, then enter `RESET_PASSWORD`.

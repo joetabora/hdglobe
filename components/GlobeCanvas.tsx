@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Globe, { type GlobeMethods } from "react-globe.gl";
+import ResetForm from "@/components/ResetForm";
 import {
   AUTO_ROTATE_SPEED,
   CAMERA_HOME_CHECK_MS,
@@ -23,6 +24,11 @@ import {
   getSupabaseBrowserClient,
   hasSupabaseBrowserConfig,
 } from "@/lib/supabase-browser";
+import {
+  formatRecentArrival,
+  hasDealership,
+  recentArrivals,
+} from "@/lib/recent-arrivals";
 import type { GlobeEntry } from "@/lib/types";
 import { isGlobeEntry } from "@/lib/validation";
 
@@ -71,6 +77,8 @@ export default function GlobeCanvas() {
   const [visibleLabelIds, setVisibleLabelIds] = useState<string[]>([]);
   const [pulseIds, setPulseIds] = useState<string[]>([]);
   const [muted, setMuted] = useState(() => readMutedPreference());
+  const [resetOpen, setResetOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
   const [size, setSize] = useState({
     width: window.innerWidth,
     height: window.innerHeight,
@@ -96,6 +104,42 @@ export default function GlobeCanvas() {
     window.addEventListener("pointerdown", unlock, { once: true });
     return () => window.removeEventListener("pointerdown", unlock);
   }, []);
+
+  useEffect(() => {
+    const pressed = new Set<string>();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      pressed.add(event.key.toLowerCase());
+      if (
+        event.shiftKey &&
+        pressed.has("r") &&
+        pressed.has("e") &&
+        !(event.target instanceof HTMLInputElement) &&
+        !(event.target instanceof HTMLTextAreaElement)
+      ) {
+        setResetOpen(true);
+      }
+    };
+
+    const onKeyUp = (event: KeyboardEvent) => {
+      pressed.delete(event.key.toLowerCase());
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!toast) {
+      return;
+    }
+    const timer = window.setTimeout(() => setToast(null), 2800);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   const presentArrival = useCallback((entry: GlobeEntry) => {
     setPulseIds((current) =>
@@ -162,6 +206,13 @@ export default function GlobeCanvas() {
           presentArrival(entry);
         },
       )
+      .on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "globe_entries" },
+        () => {
+          void loadEntries();
+        },
+      )
       .subscribe();
 
     return () => {
@@ -182,6 +233,8 @@ export default function GlobeCanvas() {
     () => entries.filter((entry) => pulseIds.includes(entry.id)),
     [entries, pulseIds],
   );
+
+  const arrivals = useMemo(() => recentArrivals(entries), [entries]);
 
   const handleReady = () => {
     const globe = globeRef.current;
@@ -264,9 +317,13 @@ export default function GlobeCanvas() {
           pointsData={entries}
           pointLat="lat"
           pointLng="lng"
-          pointColor={() => HARLEY_ORANGE}
+          pointColor={(point) =>
+            hasDealership(point as GlobeEntry) ? "#FF8F3D" : HARLEY_ORANGE
+          }
           pointAltitude={0.012}
-          pointRadius={0.38}
+          pointRadius={(point) =>
+            hasDealership(point as GlobeEntry) ? 0.48 : 0.38
+          }
           pointResolution={16}
           pointsMerge={false}
           pointsTransitionDuration={800}
@@ -315,6 +372,34 @@ export default function GlobeCanvas() {
       >
         {muted ? "Sound off" : "Sound on"}
       </button>
+
+      {arrivals.length > 0 ? (
+        <aside className="recent-arrivals" aria-label="Recent arrivals">
+          <p>Recent arrivals</p>
+          <ul>
+            {arrivals.map((entry) => (
+              <li key={entry.id}>{formatRecentArrival(entry)}</li>
+            ))}
+          </ul>
+        </aside>
+      ) : null}
+
+      {resetOpen ? (
+        <div className="reset-overlay">
+          <ResetForm
+            onSuccess={() => {
+              setEntries([]);
+              setVisibleLabelIds([]);
+              setPulseIds([]);
+              setResetOpen(false);
+              setToast("Globe reset. All check-ins were cleared.");
+            }}
+            onCancel={() => setResetOpen(false)}
+          />
+        </div>
+      ) : null}
+
+      {toast ? <p className="globe-toast">{toast}</p> : null}
     </div>
   );
 }

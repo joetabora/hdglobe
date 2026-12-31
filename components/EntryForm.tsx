@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 
 export default function EntryForm() {
   const [name, setName] = useState("");
@@ -9,6 +9,11 @@ export default function EntryForm() {
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [pending, setPending] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    nameInputRef.current?.focus();
+  }, []);
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -40,10 +45,8 @@ export default function EntryForm() {
     return (
       <div className="form-success">
         <p className="globe-kicker">Harley-Davidson Museum</p>
-        <h1>Check-in complete</h1>
-        <p>
-          {name} is now on the Live Rider Map.
-        </p>
+        <h1>You’re on the globe</h1>
+        <p>{name}</p>
       </div>
     );
   }
@@ -60,8 +63,10 @@ export default function EntryForm() {
       <label>
         Name
         <input
+          ref={nameInputRef}
           name="name"
           autoComplete="name"
+          autoFocus
           value={name}
           onChange={(event) => setName(event.target.value)}
           required
