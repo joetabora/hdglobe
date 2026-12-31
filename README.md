@@ -1,36 +1,164 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Harley Globe
 
-## Getting Started
+Harley Globe is a live 3D Earth for events. The main page shows a slowly rotating night globe on a starfield. Visitors scan **one static QR code**, open the form, and submit a name plus city and state or country. Each check-in is saved in Supabase and appears immediately as a Harley-orange point of light.
 
-First, run the development server:
+## Pages
+
+| Path | Purpose |
+| --- | --- |
+| `/` | Live globe display |
+| `/form` | Visitor check-in form. This is the only QR destination. |
+| `/qr` | Printable QR code for that single `/form` URL |
+
+The QR code is not unique per visitor. Every scan opens the same form page.
+
+## Architecture
+
+- The globe page reads `globe_entries` with the Supabase publishable key and subscribes to Realtime `INSERT` events.
+- The form posts to `/api/entries`. The server validates the fields, geocodes the location, and inserts the row with the Supabase secret key.
+- Browsers can read entries. They cannot insert rows directly.
+- All keys and service URLs come from environment variables.
+
+Location lookup uses the public [Nominatim](https://nominatim.openstreetmap.org/) search API from OpenStreetMap. Follow the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/): identify the app with `GEOCODING_USER_AGENT`, stay at or below 1 request per second, and keep attribution visible. The form page includes that attribution.
+
+## 1. Create the Supabase project
+
+1. Open [https://supabase.com/dashboard](https://supabase.com/dashboard) and sign in.
+2. Click **New project**.
+3. Choose an organization, set the project name to `harley-globe`, set a database password, and pick a region.
+4. Wait until the project finishes provisioning.
+
+## 2. Run the SQL migration
+
+1. In the Supabase project, open **SQL Editor**.
+2. Click **New query**.
+3. Paste the full contents of [`supabase/migrations/001_globe_entries.sql`](supabase/migrations/001_globe_entries.sql).
+4. Click **Run**.
+5. Confirm the result succeeds. The script creates `public.globe_entries` with:
+
+   - `id`
+   - `name`
+   - `location`
+   - `lat`
+   - `lng`
+   - `dealership`
+   - `created_at`
+
+   It also enables Row Level Security, grants public read access, and adds the table to the `supabase_realtime` publication.
+
+## 3. Copy the API keys
+
+1. In the Supabase project, open **Project Settings > API Keys**, or the **Connect** dialog.
+2. Copy the project URL.
+3. Copy the **publishable** key (`sb_publishable_...`).
+4. Copy the **secret** key (`sb_secret_...`). Keep this key on the server only.
+
+If the project still shows legacy keys, the publishable key replaces `anon`, and the secret key replaces `service_role`.
+
+## 4. Connect the environment variables locally
+
+1. Copy the example file:
+
+   ```bash
+   cp .env.example .env.local
+   ```
+
+2. Edit `.env.local` and set:
+
+   ```bash
+   NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key
+   SUPABASE_SECRET_KEY=sb_secret_your_key
+   NEXT_PUBLIC_APP_URL=http://localhost:3000
+   GEOCODING_API_URL=https://nominatim.openstreetmap.org/search
+   GEOCODING_USER_AGENT=HarleyGlobe/1.0 (contact: you@yourdomain.com)
+   ```
+
+3. Replace `you@yourdomain.com` with a real contact address for the Nominatim User-Agent. Placeholder User-Agent values can be rejected with HTTP 403.
+
+Do not commit `.env.local`. Do not put `SUPABASE_SECRET_KEY` in any `NEXT_PUBLIC_` variable.
+
+## 5. Install, seed, and run locally
 
 ```bash
+npm install
+npm run seed
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`npm run seed` geocodes Milwaukee, Los Angeles, and Tokyo at runtime, then inserts those sample rows if they are not already present. Coordinates are not hardcoded.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Open:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Globe: [http://localhost:3000](http://localhost:3000)
+- Form: [http://localhost:3000/form](http://localhost:3000/form)
+- QR: [http://localhost:3000/qr](http://localhost:3000/qr)
 
-## Learn More
+Submit the form, then watch the globe page. The new orange point should appear without a refresh.
 
-To learn more about Next.js, take a look at the following resources:
+Run the unit tests with:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm test
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 6. Push to GitHub
 
-## Deploy on Vercel
+This folder is already a Git repository. If you have not committed yet:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+git add .
+git commit -m "Add Harley Globe live check-in app"
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Create a GitHub repository and push:
+
+```bash
+gh repo create harley-globe --source=. --remote=origin --push
+```
+
+If the GitHub remote already exists:
+
+```bash
+git remote add origin https://github.com/<your-account>/harley-globe.git
+git branch -M main
+git push -u origin main
+```
+
+## 7. Import into Vercel for auto-deploy
+
+1. Open [https://vercel.com/new](https://vercel.com/new) and sign in.
+2. Import the `harley-globe` GitHub repository.
+3. Leave the framework preset as **Next.js**.
+4. Add these environment variables for Production, Preview, and Development:
+
+   | Name | Value |
+   | --- | --- |
+   | `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
+   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Your Supabase publishable key |
+   | `SUPABASE_SECRET_KEY` | Your Supabase secret key |
+   | `NEXT_PUBLIC_APP_URL` | The Vercel production URL, for example `https://harley-globe.vercel.app` |
+   | `GEOCODING_API_URL` | `https://nominatim.openstreetmap.org/search` |
+   | `GEOCODING_USER_AGENT` | `HarleyGlobe/1.0 (contact: you@yourdomain.com)` |
+
+5. Click **Deploy**.
+6. After the first deploy finishes, copy the production URL. If it differs from the `NEXT_PUBLIC_APP_URL` you entered, update that variable and redeploy. `NEXT_PUBLIC_` values are baked in at build time, and the QR code uses this URL.
+7. Open `https://your-app.vercel.app/qr` and confirm the printed URL is `https://your-app.vercel.app/form`.
+
+Later pushes to the connected GitHub branch deploy automatically.
+
+## 8. Seed the production database
+
+From your machine, with `.env.local` pointing at the same Supabase project used by Vercel:
+
+```bash
+npm run seed
+```
+
+The seed script is idempotent for the three sample name and location pairs.
+
+## Event setup
+
+1. Open `/` on the display computer and leave it full screen.
+2. Print or display `/qr`.
+3. Visitors scan that one code, fill in the form, and their light appears on the globe.

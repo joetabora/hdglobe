@@ -1,26 +1,211 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --harley-orange: #ff6600;
+  --harley-black: #050505;
+  --harley-panel: #111111;
+  --harley-text: #f5f5f5;
+  --harley-muted: #b7b7b7;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--harley-black);
+  --color-foreground: var(--harley-text);
+  --font-sans: var(--font-source-sans);
+  --font-display: var(--font-oswald);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
 }
 
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  margin: 0;
+  min-height: 100%;
+  background: var(--harley-black);
+  color: var(--harley-text);
+  font-family: var(--font-source-sans), sans-serif;
+}
+
+h1,
+.globe-kicker,
+.entry-form button,
+.qr-page h1 {
+  font-family: var(--font-oswald), sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.globe-shell,
+.globe-loading {
+  position: relative;
+  min-height: 100vh;
+  background: #000;
+  overflow: hidden;
+}
+
+.globe-loading {
+  display: grid;
+  place-items: center;
+  color: var(--harley-muted);
+}
+
+.globe-hud {
+  position: absolute;
+  top: 28px;
+  left: 28px;
+  z-index: 2;
+  max-width: min(420px, calc(100vw - 56px));
+  pointer-events: none;
+}
+
+.globe-kicker {
+  margin: 0 0 8px;
+  color: var(--harley-orange);
+  font-size: 0.85rem;
+}
+
+.globe-hud h1,
+.form-page h1,
+.qr-page h1,
+.form-success h1 {
+  margin: 0;
+  font-size: clamp(2.4rem, 6vw, 4.4rem);
+  line-height: 0.95;
+}
+
+.globe-count,
+.globe-status,
+.form-lead,
+.form-attribution,
+.qr-url {
+  color: var(--harley-muted);
+}
+
+.globe-count {
+  margin: 12px 0 0;
+}
+
+.globe-status {
+  margin: 10px 0 0;
+  color: #ffb27a;
+}
+
+.globe-name-label {
+  padding: 4px 8px;
+  border: 1px solid var(--harley-orange);
+  background: rgba(0, 0, 0, 0.78);
+  color: #fff;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -140%);
+}
+
+.globe-tooltip {
+  padding: 6px 8px;
+  color: #111;
+}
+
+.form-page,
+.qr-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 32px 20px;
+  background:
+    radial-gradient(circle at top, rgba(255, 102, 0, 0.16), transparent 36%),
+    var(--harley-black);
+}
+
+.entry-form,
+.form-success,
+.qr-page {
+  width: min(460px, 100%);
+}
+
+.entry-form,
+.form-success {
+  padding: 32px 28px;
+  background: var(--harley-panel);
+  border: 1px solid rgba(255, 102, 0, 0.35);
+}
+
+.entry-form {
+  display: grid;
+  gap: 16px;
+}
+
+.form-lead,
+.form-success p,
+.qr-page p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.entry-form label {
+  display: grid;
+  gap: 8px;
+  font-size: 0.95rem;
+}
+
+.entry-form label span {
+  color: var(--harley-muted);
+  font-weight: 400;
+}
+
+.entry-form input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #333;
+  background: #090909;
+  color: var(--harley-text);
+  font: inherit;
+}
+
+.entry-form input:focus {
+  outline: 2px solid var(--harley-orange);
+  outline-offset: 1px;
+}
+
+.entry-form button {
+  margin-top: 8px;
+  padding: 14px 16px;
+  border: 0;
+  background: var(--harley-orange);
+  color: #111;
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+
+.entry-form button:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.form-error {
+  margin: 0;
+  color: #ffb27a;
+}
+
+.form-attribution {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.qr-page {
+  justify-items: center;
+  text-align: center;
+  gap: 16px;
+}
+
+.qr-page img {
+  background: #fff;
+  padding: 12px;
+}
+
+.qr-url {
+  word-break: break-all;
 }

@@ -1,0 +1,106 @@
+"use client";
+
+import { FormEvent, useState } from "react";
+
+export default function EntryForm() {
+  const [name, setName] = useState("");
+  const [location, setLocation] = useState("");
+  const [dealership, setDealership] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const [pending, setPending] = useState(false);
+
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setPending(true);
+    setError(null);
+
+    try {
+      const response = await fetch("/api/entries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, location, dealership }),
+      });
+      const body = (await response.json()) as { error?: string };
+
+      if (!response.ok) {
+        setError(body.error ?? "Could not save your entry. Try again.");
+        return;
+      }
+
+      setSubmitted(true);
+    } catch {
+      setError("Could not save your entry. Try again.");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  if (submitted) {
+    return (
+      <div className="form-success">
+        <p className="globe-kicker">You are on the map</p>
+        <h1>Ride on, {name}.</h1>
+        <p>Your light is now on the Harley Globe.</p>
+      </div>
+    );
+  }
+
+  return (
+    <form className="entry-form" onSubmit={onSubmit}>
+      <p className="globe-kicker">Check in</p>
+      <h1>Join the Harley Globe</h1>
+      <p className="form-lead">
+        Enter your name and where you ride from. Your point of light appears on
+        the live globe.
+      </p>
+
+      <label>
+        Name
+        <input
+          name="name"
+          autoComplete="name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          required
+          maxLength={80}
+        />
+      </label>
+
+      <label>
+        City and state, or country
+        <input
+          name="location"
+          autoComplete="address-level2"
+          placeholder="Milwaukee, WI"
+          value={location}
+          onChange={(event) => setLocation(event.target.value)}
+          required
+          maxLength={120}
+        />
+      </label>
+
+      <label>
+        <span>
+          Harley-Davidson dealership <span>(optional)</span>
+        </span>
+        <input
+          name="dealership"
+          value={dealership}
+          onChange={(event) => setDealership(event.target.value)}
+          maxLength={120}
+        />
+      </label>
+
+      {error ? <p className="form-error">{error}</p> : null}
+
+      <button type="submit" disabled={pending}>
+        {pending ? "Saving…" : "Light up the globe"}
+      </button>
+
+      <p className="form-attribution">
+        Location lookup uses OpenStreetMap data via Nominatim.
+      </p>
+    </form>
+  );
+}
