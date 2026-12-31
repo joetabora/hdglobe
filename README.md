@@ -130,22 +130,24 @@ git push -u origin main
 1. Open [https://vercel.com/new](https://vercel.com/new) and sign in.
 2. Import the `harley-globe` GitHub repository.
 3. Leave the framework preset as **Next.js**.
-4. Add these environment variables for Production, Preview, and Development:
+4. Add these environment variables for Production, Preview, and Development. The publishable key is not enough by itself: form saves use `SUPABASE_SECRET_KEY` on the server.
 
    | Name | Value |
    | --- | --- |
    | `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
    | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Your Supabase publishable key |
    | `SUPABASE_SECRET_KEY` | Your Supabase secret key |
-   | `NEXT_PUBLIC_APP_URL` | The Vercel production URL, for example `https://harley-globe.vercel.app` |
+   | `NEXT_PUBLIC_APP_URL` | The Vercel production URL, for example `https://hdglobe.vercel.app` |
    | `GEOCODING_API_URL` | `https://nominatim.openstreetmap.org/search` |
    | `GEOCODING_USER_AGENT` | `HarleyGlobe/1.0 (contact: you@yourdomain.com)` |
 
-5. Click **Deploy**.
+5. Click **Deploy**. If you add or change variables after the first deploy, redeploy so the server can read them.
 6. After the first deploy finishes, copy the production URL. If it differs from the `NEXT_PUBLIC_APP_URL` you entered, update that variable and redeploy. `NEXT_PUBLIC_` values are baked in at build time, and the QR code uses this URL.
 7. Open `https://your-app.vercel.app/qr` and confirm the printed URL is `https://your-app.vercel.app/form`.
 
 Later pushes to the connected GitHub branch deploy automatically.
+
+If the form says it could not save the entry, open the Vercel project **Settings > Environment Variables** and confirm all six names above are present for Production. Then use **Deployments > Redeploy**. The globe can load with only the public Supabase variables, while check-in saves also need `SUPABASE_SECRET_KEY`.
 
 ## 8. Seed the production database
 

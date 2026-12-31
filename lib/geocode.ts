@@ -6,6 +6,8 @@ type NominatimPlace = {
   display_name?: unknown;
 };
 
+const DEFAULT_GEOCODING_API_URL = "https://nominatim.openstreetmap.org/search";
+
 const cache = new Map<string, GeocodeResult>();
 let lastRequestAt = 0;
 
@@ -35,6 +37,24 @@ export function parseNominatimResults(payload: unknown): GeocodeResult | null {
   };
 }
 
+export function getGeocodingConfig(): {
+  apiUrl: string;
+  userAgent: string;
+  referer: string;
+} {
+  const apiUrl = process.env.GEOCODING_API_URL?.trim() || DEFAULT_GEOCODING_API_URL;
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://hdglobe.vercel.app";
+  const userAgent =
+    process.env.GEOCODING_USER_AGENT?.trim() ||
+    `HarleyGlobe/1.0 (${appUrl})`;
+
+  return {
+    apiUrl,
+    userAgent,
+    referer: appUrl,
+  };
+}
+
 function cacheKey(query: string): string {
   return query.trim().toLowerCase();
 }
@@ -55,11 +75,7 @@ export async function geocodeLocation(query: string): Promise<GeocodeResult | nu
     return cached;
   }
 
-  const apiUrl = process.env.GEOCODING_API_URL;
-  const userAgent = process.env.GEOCODING_USER_AGENT;
-  if (!apiUrl || !userAgent) {
-    throw new Error("Missing GEOCODING_API_URL or GEOCODING_USER_AGENT.");
-  }
+  const { apiUrl, userAgent, referer } = getGeocodingConfig();
 
   await waitForRateLimit();
 
@@ -72,6 +88,7 @@ export async function geocodeLocation(query: string): Promise<GeocodeResult | nu
     headers: {
       Accept: "application/json",
       "User-Agent": userAgent,
+      Referer: referer,
     },
     cache: "no-store",
   });

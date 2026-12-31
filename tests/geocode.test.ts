@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { parseNominatimResults } from "@/lib/geocode";
+import { afterEach, describe, expect, it } from "vitest";
+import { getGeocodingConfig, parseNominatimResults } from "@/lib/geocode";
 
 // Fixture copied from a live Nominatim response for "Milwaukee, WI".
 const milwaukeeResponse = [
@@ -38,5 +38,25 @@ describe("parseNominatimResults", () => {
     expect(
       parseNominatimResults([{ lat: "120", lon: "-87.9", display_name: "Invalid" }]),
     ).toBeNull();
+  });
+});
+
+describe("getGeocodingConfig", () => {
+  const originalEnv = { ...process.env };
+
+  afterEach(() => {
+    process.env = { ...originalEnv };
+  });
+
+  it("falls back to the public Nominatim endpoint when geocoding env vars are unset", () => {
+    delete process.env.GEOCODING_API_URL;
+    delete process.env.GEOCODING_USER_AGENT;
+    process.env.NEXT_PUBLIC_APP_URL = "https://hdglobe.vercel.app";
+
+    expect(getGeocodingConfig()).toEqual({
+      apiUrl: "https://nominatim.openstreetmap.org/search",
+      userAgent: "HarleyGlobe/1.0 (https://hdglobe.vercel.app)",
+      referer: "https://hdglobe.vercel.app",
+    });
   });
 });
