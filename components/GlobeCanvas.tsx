@@ -70,6 +70,7 @@ function hideOrShowLabel(el: HTMLElement, isVisible: boolean) {
 
 export default function GlobeCanvas() {
   const globeRef = useRef<GlobeMethods | undefined>(undefined);
+  const shellRef = useRef<HTMLDivElement | null>(null);
   const mutedRef = useRef(readMutedPreference());
   const cameraTimersRef = useRef<number[]>([]);
   const configured = hasSupabaseBrowserConfig();
@@ -79,6 +80,8 @@ export default function GlobeCanvas() {
   const [muted, setMuted] = useState(() => readMutedPreference());
   const [resetOpen, setResetOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [canFullscreen] = useState(() => document.fullscreenEnabled);
   const [size, setSize] = useState({
     width: window.innerWidth,
     height: window.innerHeight,
@@ -95,6 +98,15 @@ export default function GlobeCanvas() {
     };
     window.addEventListener("resize", updateSize);
     return () => window.removeEventListener("resize", updateSize);
+  }, []);
+
+  useEffect(() => {
+    const syncFullscreen = () => {
+      setFullscreen(Boolean(document.fullscreenElement));
+      setSize({ width: window.innerWidth, height: window.innerHeight });
+    };
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
   }, []);
 
   useEffect(() => {
@@ -291,6 +303,23 @@ export default function GlobeCanvas() {
     };
   }, []);
 
+  const toggleFullscreen = async () => {
+    const shell = shellRef.current;
+    if (!shell || !document.fullscreenEnabled) {
+      return;
+    }
+
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await shell.requestFullscreen();
+      }
+    } catch {
+      setToast("Fullscreen is not available in this browser.");
+    }
+  };
+
   const toggleMuted = async () => {
     const nextMuted = !mutedRef.current;
     mutedRef.current = nextMuted;
@@ -302,7 +331,7 @@ export default function GlobeCanvas() {
   };
 
   return (
-    <div className="globe-shell">
+    <div className="globe-shell" ref={shellRef}>
       {size.width > 0 && size.height > 0 ? (
         <Globe
           ref={globeRef}
@@ -362,16 +391,30 @@ export default function GlobeCanvas() {
         {status ? <p className="globe-status">{status}</p> : null}
       </header>
 
-      <button
-        type="button"
-        className="globe-mute"
-        onClick={() => {
-          void toggleMuted();
-        }}
-        aria-pressed={muted}
-      >
-        {muted ? "Sound off" : "Sound on"}
-      </button>
+      <div className="globe-controls">
+        {canFullscreen ? (
+          <button
+            type="button"
+            className="globe-mute"
+            onClick={() => {
+              void toggleFullscreen();
+            }}
+            aria-pressed={fullscreen}
+          >
+            {fullscreen ? "Exit full screen" : "Full screen"}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="globe-mute"
+          onClick={() => {
+            void toggleMuted();
+          }}
+          aria-pressed={muted}
+        >
+          {muted ? "Sound off" : "Sound on"}
+        </button>
+      </div>
 
       {arrivals.length > 0 ? (
         <aside className="recent-arrivals" aria-label="Recent arrivals">
