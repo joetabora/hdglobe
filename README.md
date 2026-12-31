@@ -6,9 +6,11 @@ Harley Globe is a live 3D Earth for events. The main page shows a slowly rotatin
 
 | Path | Purpose |
 | --- | --- |
-| `/` | Live globe display |
+| `/` | Event display. Globe is the default view. |
 | `/form` | Visitor check-in form. This is the only QR destination. |
 | `/qr` | Printable QR code for that single `/form` URL |
+| `/admin` | Hidden staff page for switching views and event controls |
+| `/reset` | Staff page for clearing globe check-ins |
 
 The QR code is not unique per visitor. Every scan opens the same form page.
 
@@ -16,6 +18,8 @@ The QR code is not unique per visitor. Every scan opens the same form page.
 
 - The globe page reads `globe_entries` with the Supabase publishable key and subscribes to Realtime `INSERT` events.
 - The form posts to `/api/entries`. The server validates the fields, geocodes the location, and inserts the row with the Supabase secret key.
+- `/admin` writes the current display view, ticker, raffle winner, and sponsor carousel state to `event_state`.
+- The display at `/` reads `event_state` and stays on the globe unless staff switch views.
 - Browsers can read entries. They cannot insert rows directly.
 - All keys and service URLs come from environment variables.
 
@@ -45,6 +49,7 @@ Location lookup uses the public [Nominatim](https://nominatim.openstreetmap.org/
    - `created_at`
 
    It also enables Row Level Security, grants public read access, and adds the table to the `supabase_realtime` publication.
+6. Run [`supabase/migrations/002_event_hub.sql`](supabase/migrations/002_event_hub.sql) the same way. That creates `public.event_state` for the admin view switcher, ticker, raffle, and sponsor carousel.
 
 ## 3. Copy the API keys
 
@@ -141,6 +146,7 @@ git push -u origin main
    | `GEOCODING_API_URL` | `https://nominatim.openstreetmap.org/search` |
    | `GEOCODING_USER_AGENT` | `HarleyGlobe/1.0 (contact: you@yourdomain.com)` |
    | `RESET_PASSWORD` | Staff password for `/reset`. If unset, the app uses `museum2026`. |
+   | `ADMIN_PASSWORD` | Staff password for `/admin`. If unset, the app uses `RESET_PASSWORD`. |
 
 5. Click **Deploy**. If you add or change variables after the first deploy, redeploy so the server can read them.
 6. After the first deploy finishes, copy the production URL. If it differs from the `NEXT_PUBLIC_APP_URL` you entered, update that variable and redeploy. `NEXT_PUBLIC_` values are baked in at build time, and the QR code uses this URL.
@@ -166,3 +172,32 @@ The seed script is idempotent for the three sample name and location pairs.
 2. Print or display `/qr`.
 3. Visitors scan that one code, fill in the form, and their light appears on the globe.
 4. To clear the map after an event, open `/reset` or press **Shift+R+E** on the globe page, then enter `RESET_PASSWORD`.
+5. Open `/admin` on a staff tablet or laptop, enter `ADMIN_PASSWORD`, and use **Show Globe**, **Show Sponsors**, or **Show Raffle**. The display at `/` changes live.
+
+## Admin page
+
+`/admin` is password-protected. After unlock, staff can:
+
+- Switch the main display between Globe, Sponsors, and Raffle
+- Pause, resume, or skip the sponsor carousel
+- Enter a raffle winner name and number, or clear the winner
+- Update the optional ticker line shown on every view
+
+The globe remains the default view. Check-in still uses the same `/form` page and one QR code.
+
+## Sponsors
+
+Sponsors live in [`config/sponsors.json`](config/sponsors.json). Each item needs a name and logo URL. Tagline and duration are optional. Duration is clamped to 60–90 seconds, and the default is 75.
+
+```json
+[
+  {
+    "name": "Sponsor Name",
+    "logoUrl": "/sponsors/sponsor-name.png",
+    "tagline": "Optional short line",
+    "durationSeconds": 75
+  }
+]
+```
+
+Place logo files in `public/sponsors/`, or use a full image URL. Redeploy after changing the JSON or adding logo files. If the list is empty, the Sponsors view shows that no sponsors are configured.

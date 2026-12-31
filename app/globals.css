@@ -313,6 +313,161 @@ h1,
   word-break: break-all;
 }
 
+.hub-shell {
+  position: relative;
+  min-height: 100vh;
+  background: #050505;
+}
+
+.hub-view {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+
+.hub-view.is-active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.hub-panel {
+  display: grid;
+  place-items: center;
+  padding: 48px 24px;
+  background:
+    radial-gradient(circle at 50% 18%, rgba(255, 107, 0, 0.08), transparent 32%),
+    #050505;
+}
+
+.event-ticker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 8;
+  padding: 10px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(5, 5, 5, 0.82);
+  color: var(--harley-text);
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.sponsor-slide,
+.raffle-slide {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  text-align: center;
+}
+
+.sponsor-slide img {
+  max-width: min(520px, 72vw);
+  max-height: 42vh;
+  object-fit: contain;
+}
+
+.sponsor-slide p,
+.raffle-slide h1 {
+  margin: 0;
+}
+
+.raffle-number {
+  margin: 0;
+  color: var(--harley-orange);
+  font-family: var(--font-oswald), sans-serif;
+  font-size: clamp(4.5rem, 16vw, 9rem);
+  letter-spacing: 0.08em;
+  line-height: 0.9;
+}
+
+.admin-page {
+  min-height: 100vh;
+  padding: 28px 20px 48px;
+  background:
+    radial-gradient(circle at top, rgba(255, 107, 0, 0.1), transparent 34%),
+    #070707;
+}
+
+.admin-header,
+.admin-section,
+.admin-form {
+  width: min(720px, 100%);
+  margin: 0 auto;
+}
+
+.admin-header h1,
+.admin-section h2,
+.admin-actions button,
+.admin-form button {
+  font-family: var(--font-oswald), sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.admin-header h1 {
+  margin: 0 0 8px;
+  font-size: clamp(2.2rem, 6vw, 3.4rem);
+}
+
+.admin-section {
+  margin-top: 28px;
+  padding: 22px 20px;
+  border: 1px solid var(--harley-line);
+  background: rgba(12, 12, 12, 0.94);
+}
+
+.admin-section h2 {
+  margin: 0 0 14px;
+  font-size: 1.2rem;
+}
+
+.admin-actions {
+  display: grid;
+  gap: 12px;
+}
+
+.admin-actions button,
+.admin-form button {
+  min-height: 56px;
+  padding: 14px 16px;
+  border: 0;
+  background: var(--harley-orange);
+  color: #111;
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+
+.admin-form {
+  display: grid;
+  gap: 14px;
+}
+
+.admin-form label {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-form input {
+  width: 100%;
+  min-height: 52px;
+  padding: 14px 16px;
+  border: 1px solid #3a3a3a;
+  background: #090909;
+  color: var(--harley-text);
+  font: inherit;
+  font-size: 16px;
+}
+
+@media (min-width: 720px) {
+  .admin-actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .recent-arrivals {
   position: absolute;
   left: 24px;
